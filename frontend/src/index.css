@@ -1,0 +1,6 @@
+:root { color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
+html { background: #0d1117; }
+body { margin: 0; min-width: 320px; }
+button, input { font: inherit; }
+#root { min-height: 100vh; }
