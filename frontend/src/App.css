@@ -42,6 +42,36 @@
   line-height: 1.5;
 }
 
+[data-theme="light"] {
+  --bg:           #f8fafc;
+  --bg-card:      #ffffff;
+  --bg-elevated:  #f1f5f9;
+  --bg-input:     #ffffff;
+
+  --border:       #e2e8f0;
+  --border-light: #cbd5e1;
+
+  --text:         #0f172a;
+  --text-sub:     #475569;
+  --text-muted:   #94a3b8;
+
+  --accent:       #3b82f6;
+  --accent-dim:   rgba(59, 130, 246, 0.08);
+  --accent-glow:  rgba(59, 130, 246, 0.15);
+
+  --success:      #10b981;
+  --success-dim:  rgba(16, 185, 129, 0.08);
+  --success-border: rgba(16, 185, 129, 0.15);
+
+  --warning:      #f59e0b;
+  --warning-dim:  rgba(245, 158, 11, 0.08);
+  --warning-border: rgba(245, 158, 11, 0.15);
+
+  --danger:       #ef4444;
+  --danger-dim:   rgba(239, 68, 68, 0.08);
+  --danger-border: rgba(239, 68, 68, 0.15);
+}
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--bg); }
 body {
@@ -308,6 +338,27 @@ button, input { font: inherit; }
   animation: blink 1.8s ease-in-out infinite;
 }
 
+.theme-toggle-btn {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  padding: 0;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--border-light);
+  color: var(--text);
+  background: var(--border);
+}
+
 /* ============================================================
    KPI BAR
    ============================================================ */
@@ -349,6 +400,30 @@ button, input { font: inherit; }
 
 .kpi-cell-value.c-success { color: var(--success); }
 .kpi-cell-value.c-accent  { color: var(--accent); }
+.kpi-cell-value.c-danger  { color: var(--danger); }
+.kpi-cell-value.c-warning { color: var(--warning); }
+
+.kpi-cell-icon {
+  font-size: 1rem;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+.kpi-skeleton .kpi-cell-label,
+.kpi-skeleton .kpi-cell-value,
+.kpi-skeleton .kpi-cell-sub {
+  background: linear-gradient(90deg, var(--border) 25%, var(--border-light) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 4px;
+  color: transparent !important;
+  user-select: none;
+}
 
 .kpi-cell-sub {
   font-size: 0.65rem;

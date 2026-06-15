@@ -2,12 +2,72 @@ import { useState, useEffect } from "react";
 import PredictionForm from "./components/PredictionForm";
 import './App.css';
 
-const KPIS = [
-  { label: "Model Accuracy",   value: "98.2%",  sub: "Classification model",  cls: "c-success" },
-  { label: "F1 Score",         value: "0.967",  sub: "Weighted average" },
-  { label: "Training Samples", value: "10,000", sub: "UCI AI4I 2020 dataset" },
-  { label: "Avg Inference",    value: "43 ms",  sub: "Per prediction",         cls: "c-accent" },
-];
+function useLiveStats() {
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchStats = () => {
+    fetch("http://localhost:8000/history/stats")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { setStats(data); setLoading(false); })
+      .catch(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchStats();
+    const t = setInterval(fetchStats, 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  return { stats, loading };
+}
+
+function buildKpis(stats, loading) {
+  if (loading) return Array(4).fill({ label: "…", value: "—", sub: "", skeleton: true });
+  if (!stats || !stats.total) {
+    return [
+      { label: "Total Predictions", value: "0",    sub: "No data yet",        icon: "📊" },
+      { label: "Failures Detected", value: "0",    sub: "No failures logged",  icon: "🔴", cls: "" },
+      { label: "Warnings Issued",   value: "0",    sub: "No warnings logged",  icon: "🟡" },
+      { label: "Avg Failure Prob",  value: "—",    sub: "Awaiting predictions", icon: "📈" },
+    ];
+  }
+  const failRate = stats.total > 0
+    ? ((stats.failures / stats.total) * 100).toFixed(1)
+    : "0.0";
+  const last = stats.last_prediction
+    ? new Date(stats.last_prediction).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : "—";
+  return [
+    {
+      label: "Total Predictions",
+      value: stats.total?.toLocaleString() ?? "0",
+      sub: `Last at ${last}`,
+      icon: "📊",
+    },
+    {
+      label: "Failures Detected",
+      value: stats.failures?.toLocaleString() ?? "0",
+      sub: `${failRate}% failure rate`,
+      icon: "🔴",
+      cls: stats.failures > 0 ? "c-danger" : "",
+    },
+    {
+      label: "Warnings Issued",
+      value: stats.warnings?.toLocaleString() ?? "0",
+      sub: "Maintenance recommended",
+      icon: "🟡",
+      cls: stats.warnings > 0 ? "c-warning" : "",
+    },
+    {
+      label: "Avg Failure Prob",
+      value: stats.avg_probability != null ? `${stats.avg_probability}%` : "—",
+      sub: "Across all predictions",
+      icon: "📈",
+      cls: stats.avg_probability >= 50 ? "c-danger" : stats.avg_probability >= 25 ? "c-warning" : "c-success",
+    },
+  ];
+}
 
 function LiveClock() {
   const [time, setTime] = useState(new Date());
@@ -65,6 +125,17 @@ const NAV_ITEMS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("Single Prediction");
+  const { stats, loading } = useLiveStats();
+  const kpis = buildKpis(stats, loading);
+
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem("theme") || "dark";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   const tabId = {
     "Single Prediction": "single",
@@ -129,6 +200,22 @@ export default function App() {
           <div className="topbar-right">
             <LiveClock />
             <div className="topbar-divider" />
+            <button
+              onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}
+              className="theme-toggle-btn"
+              title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
+            >
+              {theme === "dark" ? (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                </svg>
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+              )}
+            </button>
+            <div className="topbar-divider" />
             <span className="online-badge">
               <span className="online-dot" />
               Online
@@ -136,10 +223,11 @@ export default function App() {
           </div>
         </header>
 
-        {/* KPI bar */}
+        {/* KPI bar — live stats */}
         <div className="kpi-bar">
-          {KPIS.map(k => (
-            <div key={k.label} className="kpi-cell">
+          {kpis.map((k, i) => (
+            <div key={i} className={`kpi-cell ${k.skeleton ? "kpi-skeleton" : ""}`}>
+              {k.icon && <div className="kpi-cell-icon">{k.icon}</div>}
               <div className="kpi-cell-label">{k.label}</div>
               <div className={`kpi-cell-value ${k.cls || ""}`}>{k.value}</div>
               <div className="kpi-cell-sub">{k.sub}</div>
