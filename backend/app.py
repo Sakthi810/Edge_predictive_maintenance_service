@@ -138,12 +138,12 @@ def health(request: Request):
 
 # ── Single prediction ─────────────────────────────────────────────────────────
 @app.post("/predict")
-def predict(data: MachineData, request: Request):
+def predict(data: MachineData, request: Request, mode: str = "single"):
     model  = _require_model(request)
     try:
         result = _infer(model, data)
         # Persist to MySQL (fire-and-forget; failure doesn't break the API)
-        row_id = db.save_prediction(data, result, mode="single")
+        row_id = db.save_prediction(data, result, mode=mode)
         return {**result, "db_id": row_id}
     except HTTPException:
         raise

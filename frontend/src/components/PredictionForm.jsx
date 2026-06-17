@@ -39,7 +39,7 @@ function Sparkline({ history }) {
   const xStep = W / (history.length - 1);
   const pts = history.map((v, i) => `${i * xStep},${H - (v / max) * H}`).join(" ");
   const last = history[history.length - 1];
-  const color = last >= 60 ? "var(--red)" : last >= 30 ? "var(--amber)" : "var(--green)";
+  const color = last >= 60 ? "var(--danger)" : last >= 30 ? "var(--warning)" : "var(--success)";
   const areaPoints = `0,${H} ${pts} ${(history.length - 1) * xStep},${H}`;
 
   return (
@@ -64,7 +64,7 @@ function Sparkline({ history }) {
 }
 
 /* ── Main component ─────────────────────────────────────────── */
-export default function PredictionForm({ externalTab, setExternalTab }) {
+export default function PredictionForm({ externalTab, setExternalTab, onPredictionComplete }) {
   const [tab, setTab] = useState(externalTab || "single");
 
   useEffect(() => {
@@ -102,7 +102,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
   const [probHistory, setProbHistory] = useState([]);
   const [logs, setLogs]               = useState([]);
   const simRef   = useRef(null);
-  const logEndRef = useRef(null);
+  const logContainerRef = useRef(null);
 
   useEffect(() => {
     setError("");
@@ -131,7 +131,9 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
   };
 
   useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (logContainerRef.current) {
+      logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
+    }
   }, [logs]);
 
   /* Helpers */
@@ -157,6 +159,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
       const res = await predictMachine(snap);
       setSensors(snap);
       setResult(res.data);
+      onPredictionComplete?.();
     } catch (err) {
       setResult(null); setSensors(null);
       setError(err?.response?.data?.detail || "Prediction failed. Ensure the backend is running on port 8000.");
@@ -205,6 +208,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
         setLoading(true);
         const res = await predictBatch(rows);
         setBatchResult(res.data); setBatchPage(1);
+        onPredictionComplete?.();
       } catch (err) { setError(err.message || "Failed to parse CSV."); }
       finally { setLoading(false); }
     };
@@ -251,7 +255,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
       setSimData(next);
 
       try {
-        const res = (await predictMachine(next)).data;
+        const res = (await predictMachine(next, "live")).data;
         setSimResult(res);
         setProbHistory(h => [...h, res.failure_probability].slice(-40));
         const risk = res.risk_level?.toLowerCase();
@@ -262,6 +266,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
         } else {
           addLog(`Normal — ${res.risk_level} risk (${res.failure_probability}%) | Wear: ${wear}min`, "ok");
         }
+        onPredictionComplete?.();
       } catch { addLog("Connection error. Retrying…", "fail"); }
     }, 1500);
   };
@@ -428,7 +433,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
                           .slice((batchPage - 1) * PER_PAGE, batchPage * PER_PAGE)
                           .map(row => {
                             const r = row.risk_level?.toLowerCase();
-                            const c = r === "high" ? "var(--red)" : r === "medium" ? "var(--amber)" : "var(--green)";
+                            const c = r === "high" ? "var(--danger)" : r === "medium" ? "var(--warning)" : "var(--success)";
                             return (
                               <tr key={row.index}>
                                 <td style={{ color: "var(--text-sub)" }}>{row.index + 1}</td>
@@ -439,7 +444,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
                                 <td>{row.input.tool_wear}</td>
                                 <td style={{ fontWeight: 600 }}>{row.failure_probability}%</td>
                                 <td style={{ color: c, fontWeight: 600 }}>{row.risk_level}</td>
-                                <td style={{ color: row.prediction === 1 ? "var(--red)" : "var(--green)", fontWeight: 500 }}>{row.status}</td>
+                                <td style={{ color: row.prediction === 1 ? "var(--danger)" : "var(--success)", fontWeight: 500 }}>{row.status}</td>
                               </tr>
                             );
                           })}
@@ -476,7 +481,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
               </span>
               {simRunning && simResult && (
                 <span style={{ fontSize: "0.78rem", color: "var(--text-sub)", marginLeft: 8 }}>
-                  — current risk: <strong style={{ color: simResult.risk_level?.toLowerCase() === "high" ? "var(--red)" : simResult.risk_level?.toLowerCase() === "medium" ? "var(--amber)" : "var(--green)" }}>{simResult.risk_level}</strong>
+                  — current risk: <strong style={{ color: simResult.risk_level?.toLowerCase() === "high" ? "var(--danger)" : simResult.risk_level?.toLowerCase() === "medium" ? "var(--warning)" : "var(--success)" }}>{simResult.risk_level}</strong>
                 </span>
               )}
             </div>
@@ -536,8 +541,8 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
                   <span className="sparkline-title">Failure Probability — Last 40 readings</span>
                   {probHistory.length > 0 && (
                     <span className="sparkline-live-val" style={{
-                      color: probHistory[probHistory.length - 1] >= 60 ? "var(--red)"
-                           : probHistory[probHistory.length - 1] >= 30 ? "var(--amber)" : "var(--green)"
+                      color: probHistory[probHistory.length - 1] >= 60 ? "var(--danger)"
+                           : probHistory[probHistory.length - 1] >= 30 ? "var(--warning)" : "var(--success)"
                     }}>
                       {probHistory[probHistory.length - 1]}%
                     </span>
@@ -552,14 +557,13 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
                   <span className="event-log-title">Event Log</span>
                   <button className="log-clear" onClick={() => setLogs([])}>Clear</button>
                 </div>
-                <div className="event-log-body">
+                <div ref={logContainerRef} className="event-log-body">
                   {logs.map((l, i) => (
                     <div key={i} className="log-entry">
                       <span className="log-ts">{l.ts}</span>
                       <span className={`log-msg ${l.type}`}>{l.msg}</span>
                     </div>
                   ))}
-                  <div ref={logEndRef} />
                 </div>
               </div>
             </div>
@@ -581,7 +585,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
                     </svg>
                     Start monitoring to see live predictions.
                   </div>
-                : <ResultCard result={simResult} sensors={null} activeFlags={[]} inline />
+                : <ResultCard result={simResult} sensors={simData} activeFlags={FLAGS.map(f => f.id).filter(id => simData[id] === 1)} inline />
               }
             </div>
           </div>
@@ -662,7 +666,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
                     <tbody>
                       {histRows.map(row => {
                         const r   = row.risk_level?.toLowerCase();
-                        const c   = r === "high" ? "var(--red)" : r === "medium" ? "var(--amber)" : "var(--green)";
+                        const c   = r === "high" ? "var(--danger)" : r === "medium" ? "var(--warning)" : "var(--success)";
                         return (
                           <tr key={row.id}>
                             <td style={{ color: "var(--text-sub)" }}>{row.id}</td>
@@ -675,7 +679,7 @@ export default function PredictionForm({ externalTab, setExternalTab }) {
                             <td>{row.tool_wear}</td>
                             <td style={{ fontWeight: 600 }}>{row.failure_probability}%</td>
                             <td style={{ color: c, fontWeight: 600 }}>{row.risk_level}</td>
-                            <td style={{ color: row.prediction === 1 ? "var(--red)" : "var(--green)", fontWeight: 500, whiteSpace: "nowrap" }}>{row.status}</td>
+                            <td style={{ color: row.prediction === 1 ? "var(--danger)" : "var(--success)", fontWeight: 500, whiteSpace: "nowrap" }}>{row.status}</td>
                           </tr>
                         );
                       })}

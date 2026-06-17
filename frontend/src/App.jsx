@@ -19,7 +19,7 @@ function useLiveStats() {
     return () => clearInterval(t);
   }, []);
 
-  return { stats, loading };
+  return { stats, loading, fetchStats };
 }
 
 function buildKpis(stats, loading) {
@@ -125,7 +125,7 @@ const NAV_ITEMS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("Single Prediction");
-  const { stats, loading } = useLiveStats();
+  const { stats, loading, fetchStats } = useLiveStats();
   const kpis = buildKpis(stats, loading);
 
   const [theme, setTheme] = useState(() => {
@@ -240,7 +240,7 @@ export default function App() {
           <PredictionForm externalTab={tabId[activeTab]} setExternalTab={(id) => {
             const rev = Object.entries(tabId).find(([, v]) => v === id)?.[0];
             if (rev) setActiveTab(rev);
-          }} />
+          }} onPredictionComplete={fetchStats} />
         </div>
       </div>
     </div>
