@@ -250,8 +250,8 @@ def history(
     return {"count": len(rows), "rows": rows}
 
 
-# @app.get("/history/stats")
-# def history_stats():
-#     """Aggregate statistics across all stored predictions."""
-#     stats = db.get_stats()
-#     return stats
+@app.get("/history/stats")
+def history_stats():
+    """Aggregate statistics across all stored predictions."""
+    stats = db.get_stats()
+    return stats
